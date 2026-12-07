@@ -1,0 +1,45 @@
+name: Release
+
+# Push a tag like v2.1 (must match "version" in both manifests) to publish a release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build both browsers
+        run: node scripts/build.mjs
+
+      - name: Chrome zip
+        run: cd dist/chrome && zip -r ../../parts-downloader-chrome.zip .
+
+      - name: Sign Firefox build (AMO, unlisted)
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          npx --yes web-ext@8 sign \
+            --source-dir dist/firefox \
+            --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET" \
+            --artifacts-dir signed
+          cp signed/*.xpi parts-downloader.xpi
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            parts-downloader.xpi parts-downloader-chrome.zip \
+            --title "${{ github.ref_name }}" --generate-notes

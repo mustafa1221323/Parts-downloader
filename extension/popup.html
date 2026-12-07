@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+<body>
+<header>
+  <img src="icon.svg" alt="">
+  <div><h1>Parts Downloader</h1><p>تنزيل الأجزاء بالترتيب، واحد ورا الثاني</p></div>
+</header>
+
+<section class="card">
+  <div class="grid">
+    <label>من<input id="start" type="number" value="1"></label>
+    <label>إلى<input id="end" type="number" value="297"></label>
+  </div>
+  <label>الرابط يحتوي على<input id="filter" value="fuckingfast.co" dir="ltr"></label>
+  <label>تخطي أرقام <span class="hint">(فارغ = نزّل الكل)</span><input id="skip" value="" dir="ltr"></label>
+</section>
+
+<div class="btns">
+  <button id="scan" class="ghost">فحص الصفحة</button>
+  <button id="go" class="primary">ابدأ</button>
+  <button id="stop" class="danger">إيقاف</button>
+</div>
+
+<section class="card">
+  <div class="top"><span id="state" class="pill idle">جاهز</span><span id="pct">0%</span></div>
+  <div class="bar"><div id="fill"></div></div>
+  <div class="stats">
+    <div><b id="sDone">0</b><small>تم</small></div>
+    <div><b id="sTotal">0</b><small>المجموع</small></div>
+    <div><b id="sFail">0</b><small>فشل</small></div>
+  </div>
+  <div id="log">اضغط «فحص الصفحة» أولاً.</div>
+</section>
+
+<details class="tip">
+  <summary>فايرفوكس يسألني وين أحفظ الملف؟</summary>
+  <p>افتح <b>الإعدادات ← عام ← الملفات والتطبيقات ← التنزيلات</b> وشيل علامة
+  <b>«اسألني دائماً أين أحفظ الملفات»</b>. بعدها تنزل الأجزاء لحالها بدون أسئلة.</p>
+</details>
+<script src="popup.js"></script>

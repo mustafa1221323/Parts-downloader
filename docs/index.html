@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parts Downloader – Install</title>
+<meta name="description" content="Install Parts Downloader for Firefox, Chrome, Edge, Brave and other browsers.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root{--bg:#0f1220;--card:#181c30;--line:#2a3050;--text:#eef0fa;--mut:#9aa3c7;--a:#7c5cff;--b:#22d3ee}
+  @media (prefers-color-scheme:light){:root{--bg:#f5f6fc;--card:#fff;--line:#dfe2f2;--text:#171a2e;--mut:#5b6385}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  main{max-width:860px;margin:0 auto;padding:48px 16px 64px}
+  header{text-align:center;margin-bottom:36px}
+  header img{width:72px;height:72px}
+  h1{margin:12px 0 6px;font-size:2rem}
+  header p{margin:0;color:var(--mut)}
+  #ver{display:inline-block;margin-top:10px;font-size:.85rem;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:2px 12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px}
+  .card.rec{border-color:var(--a);box-shadow:0 0 0 1px var(--a)}
+  .card h2{margin:0;font-size:1.25rem}
+  .tag{font-size:.75rem;color:var(--a);font-weight:600;text-transform:uppercase;letter-spacing:.05em;min-height:1em}
+  .card p{margin:0;color:var(--mut);font-size:.95rem}
+  .btn{display:inline-block;text-align:center;text-decoration:none;font-weight:600;color:#fff;padding:12px 18px;border-radius:12px;background:linear-gradient(135deg,var(--a),var(--b));margin-top:auto}
+  .btn.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .btn[aria-disabled=true]{opacity:.45;pointer-events:none}
+  details{margin-top:8px;font-size:.92rem;color:var(--mut)}
+  summary{cursor:pointer;color:var(--text)}
+  ol{padding-inline-start:20px;margin:8px 0 0}
+  code{background:rgba(124,92,255,.15);border-radius:6px;padding:1px 6px;font-size:.9em}
+  footer{margin-top:32px;text-align:center;color:var(--mut);font-size:.85rem}
+  footer a{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon.svg" alt="">
+    <h1>Parts Downloader</h1>
+    <p>Download numbered file parts one after another, with no duplicates.</p>
+    <span id="ver">checking latest version…</span>
+  </header>
+
+  <div class="grid">
+    <section class="card" id="card-firefox">
+      <span class="tag"></span>
+      <h2>Firefox</h2>
+      <p>One click. Firefox will ask you to confirm, then adds it to your extensions.</p>
+      <a class="btn" id="btn-firefox" href="#" aria-disabled="true">Install for Firefox</a>
+    </section>
+
+    <section class="card" id="card-chrome">
+      <span class="tag"></span>
+      <h2>Chrome · Edge · Brave · Opera</h2>
+      <p id="chrome-note">Chromium browsers can't install extensions straight from a website. Download it and load it once (about 30 seconds).</p>
+      <a class="btn" id="btn-chrome" href="#" aria-disabled="true">Download for Chrome</a>
+      <details id="manual">
+        <summary>How to load it</summary>
+        <ol>
+          <li>Unzip the downloaded file to a folder you will keep.</li>
+          <li>Open <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>).</li>
+          <li>Turn on <b>Developer mode</b>.</li>
+          <li>Click <b>Load unpacked</b> and pick the unzipped folder.</li>
+        </ol>
+      </details>
+    </section>
+  </div>
+
+  <footer>
+    <a id="src" href="#">Source code &amp; releases</a>
+  </footer>
+</main>
+
+<script>
+// ── Settings ─────────────────────────────────────────────────────────────
+// Once the extension is published in the Chrome Web Store (or Edge Add-ons),
+// paste its link here and the Chrome button becomes a real one-click install.
+const CHROME_STORE_URL = "";
+// ─────────────────────────────────────────────────────────────────────────
+
+// Works on https://OWNER.github.io/REPO/ with no editing.
+const owner = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "";
+const repo  = location.pathname.split("/").filter(Boolean)[0] || "";
+const repoUrl = owner && repo ? `https://github.com/${owner}/${repo}` : "#";
+const latest = (f) => `${repoUrl}/releases/latest/download/${f}`;
+
+document.getElementById("src").href = repoUrl;
+const ua = navigator.userAgent;
+const isFirefox = /Firefox\//.test(ua);
+document.getElementById(isFirefox ? "card-firefox" : "card-chrome").classList.add("rec");
+document.querySelector(`#card-${isFirefox ? "firefox" : "chrome"} .tag`).textContent = "Recommended for your browser";
+
+const fx = document.getElementById("btn-firefox"), ch = document.getElementById("btn-chrome");
+
+if (CHROME_STORE_URL) {
+  ch.textContent = "Add to Chrome";
+  ch.href = CHROME_STORE_URL;
+  ch.removeAttribute("aria-disabled");
+  document.getElementById("chrome-note").textContent = "One click from the store. Works in Chrome, Edge, Brave and Opera.";
+  document.getElementById("manual").querySelector("summary").textContent = "Install manually instead";
+  const a = document.createElement("a");
+  a.href = latest("parts-downloader-chrome.zip"); a.className = "btn alt"; a.textContent = "Download .zip";
+  document.getElementById("manual").before(a);
+}
+
+(async () => {
+  const v = document.getElementById("ver");
+  try {
+    if (!owner) throw 0;
+    const r = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/latest`);
+    if (!r.ok) throw 0;
+    const rel = await r.json();
+    const has = (n) => (rel.assets || []).some((x) => x.name === n);
+    v.textContent = "Latest: " + rel.tag_name;
+    if (has("parts-downloader.xpi")) { fx.href = latest("parts-downloader.xpi"); fx.removeAttribute("aria-disabled"); }
+    if (!CHROME_STORE_URL && has("parts-downloader-chrome.zip")) { ch.href = latest("parts-downloader-chrome.zip"); ch.removeAttribute("aria-disabled"); }
+    if (!has("parts-downloader.xpi")) fx.textContent = "Firefox build not available yet";
+  } catch (e) {
+    v.textContent = "No release published yet";
+    fx.textContent = "Not available yet";
+  }
+})();
+</script>
+</body>
+</html>
