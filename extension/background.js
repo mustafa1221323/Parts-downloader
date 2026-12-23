@@ -50,9 +50,46 @@ function waitDone(id) {
   });
 }
 
+// --- never end up with "name (1)": multi-part archives need the exact names ---
+const base = (p) => (p || "").split(/[\\/]/).pop();
+const noCopy = (p) => base(p).replace(/ ?\(\d+\)(?=\.[^.]*$|$)/, "");
+let current = null; // { name, id } of the part being downloaded
+
+// Chrome / Edge: overwrite a leftover file instead of adding (1). Firefox has no such API.
+if (api.downloads.onDeterminingFilename) {
+  api.downloads.onDeterminingFilename.addListener((d, suggest) => {
+    if (current && (d.id === current.id || noCopy(d.filename) === current.name))
+      suggest({ filename: d.filename, conflictAction: "overwrite" });
+    else suggest();
+  });
+}
+
+async function discard(id) {
+  await api.downloads.cancel(id).catch(() => {});
+  await api.downloads.removeFile(id).catch(() => {});
+  await api.downloads.erase({ id }).catch(() => {});
+}
+
+// Continue the same download (same file) after a network error.
+async function finish(id) {
+  let state = await waitDone(id);
+  for (let r = 0; r < 3 && state === "interrupted" && !stopFlag; r++) {
+    const [d] = await api.downloads.search({ id });
+    if (!d || !d.canResume) break;
+    await sleep(3000);
+    try { await api.downloads.resume(id); } catch (e) { break; }
+    state = await waitDone(id);
+  }
+  return state;
+}
+
 async function fetchOne(item, prefix) {
   let dlId = null;
-  const onCreated = (d) => { if (dlId === null) dlId = d.id; };
+  current = { name: item.name, id: null };
+  const onCreated = (d) => {
+    if (dlId === null) dlId = current.id = d.id;
+    else if (noCopy(d.filename) === item.name) discard(d.id); // second click started a twin
+  };
   api.downloads.onCreated.addListener(onCreated);
   const tab = await api.tabs.create({ url: item.url, active: false });
   // first click on some hosts opens an ad tab: close anything the page opens
@@ -74,8 +111,16 @@ async function fetchOne(item, prefix) {
     if (dlId === null) return false;
     status.state = "running";
     status.text = prefix + "التحميل بدأ، ننتظر يخلص";
-    return (await waitDone(dlId)) === "complete";
+    if ((await finish(dlId)) !== "complete") {
+      await discard(dlId); // remove the broken file before any retry
+      return false;
+    }
+    const [d] = await api.downloads.search({ id: dlId });
+    const saved = base(d && d.filename);
+    if (saved !== item.name && noCopy(saved) === item.name) status.renamed.push(saved);
+    return true;
   } finally {
+    current = null;
     api.downloads.onCreated.removeListener(onCreated);
     api.tabs.onCreated.removeListener(onTab);
     api.tabs.remove(tab.id).catch(() => {});
@@ -84,14 +129,19 @@ async function fetchOne(item, prefix) {
 
 async function run(items) {
   running = true; stopFlag = false;
-  status = { state: "running", text: "", done: 0, total: items.length, failed: [] };
+  status = { state: "running", text: "", done: 0, total: items.length, failed: [], renamed: [] };
+  // keeps the Chrome service worker alive while the popup is closed
+  const alive = setInterval(() => api.runtime.getPlatformInfo(() => {}), 20000);
   for (let i = 0; i < items.length; i++) {
-    if (stopFlag) { status.state = "stopped"; status.text = "تم الإيقاف."; running = false; return; }
+    if (stopFlag) { status.state = "stopped"; status.text = "تم الإيقاف."; running = false; clearInterval(alive); return; }
     const it = items[i];
     const prefix = `[${i + 1}/${items.length}] ${it.name}: `;
     // no duplicates: skip if a finished file with this name already exists
     const prev = await api.downloads.search({ filenameRegex: esc(it.name) + "$", state: "complete", exists: true });
     if (prev.length) { status.text = prefix + "موجود، تخطي"; status.done++; continue; }
+    // drop broken leftovers of this part from an earlier run
+    const broken = await api.downloads.search({ filenameRegex: esc(it.name) + "$", state: "interrupted" });
+    for (const d of broken) await discard(d.id);
     let ok = false;
     for (let a = 1; a <= 2 && !ok && !stopFlag; a++) ok = await fetchOne(it, prefix);
     if (ok) status.done++;
@@ -101,6 +151,8 @@ async function run(items) {
   status.text = status.failed.length
     ? "خلص. فشلت: " + status.failed.join(", ") + " (شغّل مرة ثانية)"
     : "خلص. كل شي نزل ✓";
+  if (status.renamed.length) status.text += "\nغيّر اسم هذي الملفات (احذف الرقم اللي بين قوسين):\n" + status.renamed.join("\n");
+  clearInterval(alive);
   running = false;
 }
 

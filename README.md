@@ -10,7 +10,7 @@ Install page: `https://<your-username>.github.io/<repo-name>/`
 |---|---|
 | `extension/` | Shared source. `manifest.chrome.json` (MV3) and `manifest.firefox.json` (MV2) |
 | `scripts/build.mjs` | Builds `dist/chrome` and `dist/firefox` |
-| `docs/` | The GitHub Pages site: `index.html`, explainer video, extension zips |
+| `docs/` | The GitHub Pages site: `index.html`, videos (Arabic and English), extension zips |
 | `.github/workflows/release.yml` | On tag push: build, sign Firefox, publish release |
 
 ## One-time setup

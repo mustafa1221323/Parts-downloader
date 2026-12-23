@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Parts Downloader</title>
-<meta name="description" content="حمّل إضافة Parts Downloader لمتصفحات كروميوم وفايرفوكس.">
+<meta name="description" content="Parts Downloader extension for Chromium and Firefox. إضافة لتنزيل الأجزاء المرقّمة بالترتيب.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
   :root{--bg:#0f1220;--card:#181c30;--line:#2a3050;--text:#eef0fa;--mut:#9aa3c7;--a:#7c5cff;--b:#22d3ee}
@@ -30,23 +30,41 @@
   dialog .dl{margin:14px 0 8px}
   dialog video{width:100%;aspect-ratio:16/9;border-radius:12px;background:#0f1220;display:block}
   .ctl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+  .lang{position:absolute;top:12px;inset-inline-end:12px}
+  .count{margin:0 0 4px;font-weight:700;color:var(--b)}
+  .dots{display:flex;gap:6px;justify-content:center;margin-bottom:10px;direction:inherit}
+  .dots i{width:24px;height:6px;border-radius:6px;background:var(--line)}
+  .dots i.on{background:var(--b)}
+  button.next{display:block;width:100%;background:#fff;color:#111;border:3px solid var(--a);font-weight:800;font-size:1.15rem;padding:10px;box-shadow:0 0 14px #7c5cff88}
+  .ctl .row2{display:flex;gap:8px;justify-content:center;width:100%}
+  dialog ol{text-align:start}
+  #langdlg button{display:block;width:100%;margin-top:10px;font-size:1.2rem;padding:12px;background:#fff;color:#111;border:3px solid var(--a);font-weight:800}
+  #langdlg{width:min(360px,calc(100% - 20px))}
 </style>
 </head>
 <body>
+<button class="lang" id="lang-btn">🌐 العربية / English</button>
 <main>
   <header>
     <img src="icon.svg" alt="">
     <h1><bdi>Parts Downloader</bdi></h1>
-    <p>ينزّل أجزاء الملف المرقّمة واحدًا بعد الآخر، بدون تكرار.</p>
+    <p id="tagline"></p>
   </header>
-
   <div class="row">
-    <a class="dl" id="d-ch" href="parts-downloader-chrome.zip" download>تحميل لمتصفحات كروميوم<small><bdi>Chrome · Edge · Brave · Opera</bdi></small></a>
-    <a class="dl" id="d-fx" href="parts-downloader-firefox.zip" download>تحميل لفايرفوكس<small><bdi>Firefox</bdi> على الكمبيوتر</small></a>
+    <a class="dl" id="d-ch" href="parts-downloader-chrome.zip" download></a>
+    <a class="dl" id="d-fx" href="parts-downloader-firefox.zip" download></a>
   </div>
 </main>
 
+<dialog id="langdlg" aria-label="Language">
+  <h3>اختر اللغة<br><bdi>Choose your language</bdi></h3>
+  <button data-lang="ar" lang="ar">العربية</button>
+  <button data-lang="en" lang="en">English</button>
+</dialog>
+
 <dialog id="dlg" aria-labelledby="title">
+  <p class="count" id="count"></p>
+  <div class="dots" id="dots"></div>
   <h3 id="title"></h3>
   <div id="body"></div>
   <div class="ctl" id="ctl"></div>
@@ -55,73 +73,116 @@
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const d = $("dlg"), title = $("title"), body = $("body"), ctl = $("ctl");
+  const d = $("dlg");
   const edge = /Edg\//.test(navigator.userAgent);
-  const li = (a) => `<ol>${a.map((x) => `<li>${x}</li>`).join("")}</ol>`;
-  const BROWSERS = {
-    fx: {
-      label: "تحميل لفايرفوكس", zip: "parts-downloader-firefox.zip", video: "install-firefox.mp4", install: "التثبيت على فايرفوكس",
-      ub: "uBlock Origin", url: "https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/",
-      setup: ["في صفحة المتجر اضغط <bdi><b>Add to Firefox</b></bdi> ثم وافق.", "ثبّت أيقونة الحاجب من قائمة الإضافات 🧩.", "لا تحتاج إعدادات أخرى، فالحجب يعمل مباشرة."],
-      usage: ["الزر الأزرق ⏻ يعني أن الحجب يعمل.", "إذا تعطّل موقع ما، أوقف الحجب فيه بالزر نفسه ثم حدّث الصفحة.", "لإخفاء إعلان بقي ظاهرًا استخدم أداة ⚡."]
+  const add = edge ? "Get" : "Add to Chrome";
+  const b = (x) => `<bdi><b>${x}</b></bdi>`;
+  const STORE = {
+    fx: "https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/",
+    ch: edge ? "https://microsoftedge.microsoft.com/addons/detail/ublock-origin-lite/cimighlppcgcoapaliogpjjdehbnofhn"
+             : "https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh"
+  };
+  const UB = { fx: "uBlock Origin", ch: "uBlock Origin Lite" };
+
+  const T = {
+    ar: {
+      dir: "rtl", suffix: "",
+      tagline: "ينزّل أجزاء الملف المرقّمة واحدًا بعد الآخر، بدون تكرار.",
+      dl: { ch: "تحميل لمتصفحات كروميوم", fx: "تحميل لفايرفوكس" }, onpc: "Firefox على الكمبيوتر",
+      step: (n, all) => `الخطوة ${n} من ${all}`,
+      next: "الخطوة التالية ◀", back: "رجوع", close: "إغلاق", skip: "تخطي", done: "تم ✓",
+      titles: ["🛡️ حمّل حاجب الإعلانات أولًا", "أعدّ الحاجب", "استخدم الحاجب", "حمّل الإضافة", "ثبّت الإضافة", "كيف تعمل الإضافة؟", "📦 فك ضغط الجزء الأول"],
+      why: "صفحات استضافة الملفات فيها إعلانات وأزرار تحميل مزيفة.", get: "تحميل",
+      setup: {
+        fx: [`في صفحة المتجر اضغط ${b("Add to Firefox")} ثم وافق.`, "ثبّت أيقونة الحاجب من قائمة الإضافات 🧩.", "لا تحتاج إعدادات أخرى."],
+        ch: [`في صفحة المتجر اضغط ${b(add)} ثم وافق.`, "ثبّت أيقونة الحاجب من قائمة الإضافات 🧩.", `افتح أيقونتها ثم ⚙️، واختر الوضع ${b("Complete")} ووافق على الصلاحية.`]
+      },
+      usage: {
+        fx: ["الزر الأزرق ⏻ يعني أن الحجب يعمل.", "إذا تعطّل موقع ما، أوقف الحجب فيه بالزر نفسه ثم حدّث الصفحة.", "لإخفاء إعلان بقي ظاهرًا استخدم أداة ⚡."],
+        ch: ["اضغط أيقونة الحاجب لاختيار قوة الحجب في الموقع الحالي.", `اتركه على ${b("Complete")} في صفحات التنزيل.`, `إذا تعطّل موقع ما، اختر ${b("No filtering")} له ثم حدّث الصفحة.`]
+      },
+      extract: ["تأكد أن كل الأجزاء نزلت وفي مجلد واحد.", `لا يوجد ${b("(1)")} في أي اسم. إن وُجد فاحذفه من الاسم.`, `كليك يمين على ${b("part001")} فقط ثم ${b("Extract Here")} ببرنامج <bdi>WinRAR</bdi> أو <bdi>7-Zip</bdi>.`, "باقي الأجزاء تنفتح تلقائيًا."]
     },
-    ch: {
-      label: "تحميل لكروميوم", zip: "parts-downloader-chrome.zip", video: "install-chrome.mp4", install: "التثبيت على كروميوم",
-      ub: "uBlock Origin Lite",
-      url: edge ? "https://microsoftedge.microsoft.com/addons/detail/ublock-origin-lite/cimighlppcgcoapaliogpjjdehbnofhn"
-                : "https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh",
-      setup: [`في صفحة المتجر اضغط <bdi><b>${edge ? "Get" : "Add to Chrome"}</b></bdi> ثم وافق.`, "ثبّت أيقونة الحاجب من قائمة الإضافات 🧩.", "افتح أيقونتها ثم ⚙️، واختر الوضع الافتراضي <bdi><b>Complete</b></bdi> ووافق على الصلاحية."],
-      usage: ["اضغط أيقونة الحاجب لاختيار قوة الحجب في الموقع الحالي.", "اتركه على <bdi><b>Complete</b></bdi> في صفحات التنزيل.", "إذا تعطّل موقع ما، اختر <bdi><b>No filtering</b></bdi> له ثم حدّث الصفحة."]
+    en: {
+      dir: "ltr", suffix: "-en",
+      tagline: "Downloads numbered file parts one after another, with no duplicates.",
+      dl: { ch: "Download for Chromium", fx: "Download for Firefox" }, onpc: "Firefox on desktop",
+      step: (n, all) => `Step ${n} of ${all}`,
+      next: "Next step ▶", back: "Back", close: "Close", skip: "Skip", done: "Done ✓",
+      titles: ["🛡️ Get the ad blocker first", "Set up the blocker", "Use the blocker", "Download the extension", "Install the extension", "How does it work?", "📦 Extract part 1"],
+      why: "File-host pages have ads and fake download buttons.", get: "Get",
+      setup: {
+        fx: [`On the store page click ${b("Add to Firefox")} and confirm.`, "Pin the blocker icon from the extensions menu 🧩.", "No other settings are needed."],
+        ch: [`On the store page click ${b(add)} and confirm.`, "Pin the blocker icon from the extensions menu 🧩.", `Open its icon, then ⚙️, choose ${b("Complete")} mode and allow the permission.`]
+      },
+      usage: {
+        fx: ["The blue ⏻ button means blocking is on.", "If a site breaks, turn blocking off there with the same button and reload.", "Use the ⚡ tool to hide an ad that is still visible."],
+        ch: ["Click the blocker icon to set the blocking level for the current site.", `Keep it on ${b("Complete")} on download pages.`, `If a site breaks, choose ${b("No filtering")} for it and reload.`]
+      },
+      extract: ["Make sure every part has downloaded into one folder.", `No name should contain ${b("(1)")}. If one does, remove it from the name.`, `Right-click only ${b("part001")}, then ${b("Extract Here")} with WinRAR or 7-Zip.`, "The other parts are extracted automatically."]
     }
   };
 
-  function button(text, fn) {
-    const b = document.createElement("button"); b.textContent = text; b.onclick = fn; return b;
+  let t = T.ar, k = "ch", n = 1;
+  const li = (a) => `<ol>${a.map((x) => `<li>${x}</li>`).join("")}</ol>`;
+  const video = (name) => `<video controls autoplay muted playsinline src="${name}${t.suffix}.mp4"></video>`;
+
+  // one entry per step
+  const BODY = [
+    () => `<p>${t.why}</p><a class="dl" data-next href="${STORE[k]}" target="_blank" rel="noopener">${t.get} <bdi>${UB[k]}</bdi></a>`,
+    () => li(t.setup[k]),
+    () => li(t.usage[k]),
+    () => `<a class="dl" data-next href="parts-downloader-${k === "fx" ? "firefox" : "chrome"}.zip" download>${t.dl[k]}</a>`,
+    () => video("install-" + (k === "fx" ? "firefox" : "chrome")),
+    () => video("how-it-works"),
+    () => video("extract") + li(t.extract)
+  ];
+
+  function button(text, fn, cls) {
+    const e = document.createElement("button"); e.textContent = text; e.onclick = fn; if (cls) e.className = cls; return e;
   }
-  function screen(heading, html, buttons) {
-    title.textContent = heading;
-    body.innerHTML = html;
-    ctl.replaceChildren(...buttons);
+  function show(step) {
+    n = step;
+    const all = BODY.length;
+    $("count").textContent = t.step(n, all);
+    $("dots").innerHTML = BODY.map((_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("");
+    $("title").textContent = t.titles[n - 1];
+    $("body").innerHTML = BODY[n - 1]();
+    const link = $("body").querySelector("[data-next]");
+    if (link) link.onclick = () => setTimeout(() => show(step + 1), 300);
+    const v = $("body").querySelector("video");
+    if (v && n === 5) v.onended = () => show(6);
+
+    const small = document.createElement("div"); small.className = "row2";
+    if (n > 1) small.append(button(t.back, () => show(n - 1)));
+    if (n === 1) small.append(button(t.skip, () => show(4)));
+    if (n < all) small.append(button(t.close, () => d.close()));
+    const main = n === 1 ? [] : [n < all ? button(t.next, () => show(n + 1), "next") : button(t.done, () => d.close(), "next")];
+    $("ctl").replaceChildren(...main, small);
+    d.scrollTop = 0;
   }
 
-  // 1) الحاجب  2) الإعداد  3) الاستخدام  4) تحميل الإضافة  5) فيديو التثبيت  6) فيديو طريقة العمل
-  function ask(b) {
-    screen("🛡️ حمّل حاجب الإعلانات أولًا",
-      `<p>صفحات استضافة الملفات فيها إعلانات وأزرار تحميل مزيفة.</p>
-       <a class="dl" href="${b.url}" target="_blank" rel="noopener">تحميل <bdi>${b.ub}</bdi></a>`,
-      [button("تخطي", () => get(b))]);
-    body.querySelector("a").onclick = () => setTimeout(() => setup(b), 300);
-  }
-  function setup(b) {
-    screen("طريقة إعداد الحاجب", li(b.setup), [button("رجوع", () => ask(b)), button("التالي", () => usage(b))]);
-  }
-  function usage(b) {
-    screen("طريقة استخدام الحاجب", li(b.usage), [button("رجوع", () => setup(b)), button("التالي", () => get(b))]);
-  }
-  function get(b) {
-    screen("الآن حمّل الإضافة",
-      `<a class="dl" href="${b.zip}" download>${b.label}</a>`,
-      [button("رجوع", () => ask(b)), button("إغلاق", () => d.close())]);
-    body.querySelector("a").onclick = () => setTimeout(() => watch(b, "install"), 300);
-  }
-  function watch(b, which) {
-    const install = which === "install";
-    const tabs = [["install", b.install], ["how", "كيف تعمل الإضافة؟"]].map(([k, text]) => {
-      const t = button(text, () => watch(b, k));
-      t.setAttribute("aria-pressed", k === which);
-      return t;
-    });
-    screen(install ? "طريقة " + b.install : "كيف تعمل الإضافة؟",
-      `<video controls autoplay muted playsinline src="${install ? b.video : "how-it-works.mp4"}"></video>`,
-      [...tabs, button("إغلاق", () => d.close())]);
-    if (install) body.querySelector("video").onended = () => watch(b, "how");
+  function setLang(code) {
+    t = T[code];
+    document.documentElement.lang = code;
+    document.documentElement.dir = t.dir;
+    $("tagline").textContent = t.tagline;
+    $("d-ch").innerHTML = `${t.dl.ch}<small><bdi>Chrome · Edge · Brave · Opera</bdi></small>`;
+    $("d-fx").innerHTML = `${t.dl.fx}<small><bdi>${t.onpc}</bdi></small>`;
   }
 
   for (const key of ["ch", "fx"]) {
-    $("d-" + key).onclick = (e) => { e.preventDefault(); ask(BROWSERS[key]); d.showModal(); };
+    $("d-" + key).onclick = (e) => { e.preventDefault(); k = key; show(1); d.showModal(); };
   }
-  d.addEventListener("close", () => (body.innerHTML = "")); // يوقف الفيديو
+  d.addEventListener("close", () => ($("body").innerHTML = "")); // stops the video
   $(/Firefox\//.test(navigator.userAgent) ? "d-fx" : "d-ch").classList.add("rec");
+
+  const langdlg = $("langdlg");
+  langdlg.querySelectorAll("button").forEach((e) => (e.onclick = () => { setLang(e.dataset.lang); langdlg.close(); }));
+  langdlg.addEventListener("cancel", (e) => e.preventDefault());
+  $("lang-btn").onclick = () => langdlg.showModal();
+  setLang("ar");
+  langdlg.showModal(); // ask on every visit
 })();
 </script>
 </body>
