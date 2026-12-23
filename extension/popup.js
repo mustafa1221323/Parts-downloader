@@ -1,5 +1,9 @@
 const api = globalThis.browser ?? globalThis.chrome;
 const $ = (id) => document.getElementById(id);
+document.documentElement.lang = LANG;
+document.documentElement.dir = T.dir;
+// strings come from strings.js in this extension, never from a web page
+document.querySelectorAll("[data-t]").forEach((e) => (e.innerHTML = T[e.dataset.t]));
 
 function partNumber(name, text) {
   let m = (name || "").match(/part0*(\d+)/i) || (text || "").match(/part0*(\d+)/i);
@@ -29,25 +33,24 @@ function summary(items) {
   const skip = new Set($("skip").value.split(",").map((x) => parseInt(x, 10)).filter(Boolean));
   const missing = [];
   for (let n = +$("start").value; n <= +$("end").value; n++) if (!have.has(n) && !skip.has(n)) missing.push(n);
-  return `لقيت ${items.length} رابط.\nأول: ${items[0]?.name || "-"}\nآخر: ${items.at(-1)?.name || "-"}` +
-    (missing.length ? `\nناقص: ${missing.slice(0, 30).join(", ")}${missing.length > 30 ? "..." : ""}` : "\nما فيه ناقص ✓");
+  return `${T.found.replace("{n}", items.length)}\n${T.firstName}${items[0]?.name || "-"}\n${T.lastName}${items.at(-1)?.name || "-"}` +
+    (missing.length ? `\n${T.missing}${missing.slice(0, 30).join(", ")}${missing.length > 30 ? "..." : ""}` : `\n${T.noMissing}`);
 }
 const setLog = (t) => ($("log").textContent = t);
 
 $("scan").onclick = async () => {
   try { const it = await collect(); $("sTotal").textContent = it.length; setLog(summary(it)); }
-  catch (e) { setLog("خطأ: أعد تحميل الصفحة ثم جرب.\n" + e); }
+  catch (e) { setLog(T.reload + "\n" + e); }
 };
 $("go").onclick = async () => {
   try {
     const items = await collect();
-    if (!items.length) return setLog("ما لقيت روابط. غيّر الفلتر.");
+    if (!items.length) return setLog(T.noLinks);
     api.runtime.sendMessage({ type: "start", items });
-  } catch (e) { setLog("خطأ: أعد تحميل الصفحة ثم جرب.\n" + e); }
+  } catch (e) { setLog(T.reload + "\n" + e); }
 };
 $("stop").onclick = () => api.runtime.sendMessage({ type: "stop" });
 
-const LABELS = { idle: "جاهز", running: "جاري التحميل", captcha: "يحتاج كابتشا", done: "خلص", stopped: "متوقف" };
 async function render() {
   const s = await api.runtime.sendMessage({ type: "status" });
   if (!s || s.state === "idle" && !s.total) return;
@@ -57,7 +60,7 @@ async function render() {
   $("sDone").textContent = s.done;
   $("sTotal").textContent = s.total;
   $("sFail").textContent = s.failed.length;
-  $("state").textContent = LABELS[s.state] || s.state;
+  $("state").textContent = T[s.state] || s.state;
   $("state").className = "pill " + s.state;
   if (s.text) setLog(s.text);
 }

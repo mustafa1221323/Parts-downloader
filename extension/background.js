@@ -1,5 +1,7 @@
 // Works in Firefox (MV2 background script) and Chrome/Edge (MV3 service worker).
 const api = globalThis.browser ?? globalThis.chrome;
+// Chrome's service worker loads these here; Firefox lists them in its manifest.
+if (typeof importScripts === "function") importScripts("lang.js", "strings.js");
 
 let status = { state: "idle", text: "", done: 0, total: 0, failed: [] };
 let stopFlag = false, running = false;
@@ -102,15 +104,15 @@ async function fetchOne(item, prefix) {
       await sleep(1500);
       try {
         const v = await runClicker(tab.id);
-        if (v === "captcha") { note = " (فيه كابتشا، حلها يدوي بالتبويب)"; status.state = "captcha"; }
-        else if (v && v.startsWith("clicked")) { status.state = "running"; note = " (ضغط: " + v.slice(8) + ")"; await sleep(2500); }
-        else { status.state = "running"; note = " (ينتظر الزر...)"; }
-      } catch (e) { note = " (تحميل الصفحة...)"; }
-      status.text = prefix + "جاري" + note;
+        if (v === "captcha") { note = T.captchaNote; status.state = "captcha"; }
+        else if (v && v.startsWith("clicked")) { status.state = "running"; note = T.clicked.replace("{x}", v.slice(8)); await sleep(2500); }
+        else { status.state = "running"; note = T.waiting; }
+      } catch (e) { note = T.loading; }
+      status.text = prefix + T.working + note;
     }
     if (dlId === null) return false;
     status.state = "running";
-    status.text = prefix + "التحميل بدأ، ننتظر يخلص";
+    status.text = prefix + T.started;
     if ((await finish(dlId)) !== "complete") {
       await discard(dlId); // remove the broken file before any retry
       return false;
@@ -133,12 +135,12 @@ async function run(items) {
   // keeps the Chrome service worker alive while the popup is closed
   const alive = setInterval(() => api.runtime.getPlatformInfo(() => {}), 20000);
   for (let i = 0; i < items.length; i++) {
-    if (stopFlag) { status.state = "stopped"; status.text = "تم الإيقاف."; running = false; clearInterval(alive); return; }
+    if (stopFlag) { status.state = "stopped"; status.text = T.wasStopped; running = false; clearInterval(alive); return; }
     const it = items[i];
     const prefix = `[${i + 1}/${items.length}] ${it.name}: `;
     // no duplicates: skip if a finished file with this name already exists
     const prev = await api.downloads.search({ filenameRegex: esc(it.name) + "$", state: "complete", exists: true });
-    if (prev.length) { status.text = prefix + "موجود، تخطي"; status.done++; continue; }
+    if (prev.length) { status.text = prefix + T.exists; status.done++; continue; }
     // drop broken leftovers of this part from an earlier run
     const broken = await api.downloads.search({ filenameRegex: esc(it.name) + "$", state: "interrupted" });
     for (const d of broken) await discard(d.id);
@@ -149,9 +151,9 @@ async function run(items) {
   }
   status.state = "done";
   status.text = status.failed.length
-    ? "خلص. فشلت: " + status.failed.join(", ") + " (شغّل مرة ثانية)"
-    : "خلص. كل شي نزل ✓";
-  if (status.renamed.length) status.text += "\nغيّر اسم هذي الملفات (احذف الرقم اللي بين قوسين):\n" + status.renamed.join("\n");
+    ? T.failed.replace("{x}", status.failed.join(", "))
+    : T.allDone;
+  if (status.renamed.length) status.text += "\n" + T.rename + "\n" + status.renamed.join("\n");
   clearInterval(alive);
   running = false;
 }

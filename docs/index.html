@@ -86,7 +86,7 @@
 
   const T = {
     ar: {
-      dir: "rtl", suffix: "",
+      dir: "rtl", suffix: "", zips: "",
       tagline: "ينزّل أجزاء الملف المرقّمة واحدًا بعد الآخر، بدون تكرار.",
       dl: { ch: "تحميل لمتصفحات كروميوم", fx: "تحميل لفايرفوكس" }, onpc: "Firefox على الكمبيوتر",
       step: (n, all) => `الخطوة ${n} من ${all}`,
@@ -104,7 +104,7 @@
       extract: ["تأكد أن كل الأجزاء نزلت وفي مجلد واحد.", `لا يوجد ${b("(1)")} في أي اسم. إن وُجد فاحذفه من الاسم.`, `كليك يمين على ${b("part001")} فقط ثم ${b("Extract Here")} ببرنامج <bdi>WinRAR</bdi> أو <bdi>7-Zip</bdi>.`, "باقي الأجزاء تنفتح تلقائيًا."]
     },
     en: {
-      dir: "ltr", suffix: "-en",
+      dir: "ltr", suffix: "-en", zips: "en/",
       tagline: "Downloads numbered file parts one after another, with no duplicates.",
       dl: { ch: "Download for Chromium", fx: "Download for Firefox" }, onpc: "Firefox on desktop",
       step: (n, all) => `Step ${n} of ${all}`,
@@ -132,7 +132,7 @@
     () => `<p>${t.why}</p><a class="dl" data-next href="${STORE[k]}" target="_blank" rel="noopener">${t.get} <bdi>${UB[k]}</bdi></a>`,
     () => li(t.setup[k]),
     () => li(t.usage[k]),
-    () => `<a class="dl" data-next href="parts-downloader-${k === "fx" ? "firefox" : "chrome"}.zip" download>${t.dl[k]}</a>`,
+    () => `<a class="dl" data-next href="${t.zips}parts-downloader-${k === "fx" ? "firefox" : "chrome"}.zip" download>${t.dl[k]}</a>`,
     () => video("install-" + (k === "fx" ? "firefox" : "chrome")),
     () => video("how-it-works"),
     () => video("extract") + li(t.extract)
@@ -167,6 +167,8 @@
     document.documentElement.lang = code;
     document.documentElement.dir = t.dir;
     $("tagline").textContent = t.tagline;
+    $("d-ch").href = t.zips + "parts-downloader-chrome.zip";
+    $("d-fx").href = t.zips + "parts-downloader-firefox.zip";
     $("d-ch").innerHTML = `${t.dl.ch}<small><bdi>Chrome · Edge · Brave · Opera</bdi></small>`;
     $("d-fx").innerHTML = `${t.dl.fx}<small><bdi>${t.onpc}</bdi></small>`;
   }
